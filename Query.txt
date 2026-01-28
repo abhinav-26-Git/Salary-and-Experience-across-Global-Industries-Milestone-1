@@ -1,0 +1,146 @@
+DROP DATABASE IF EXISTS seagi;
+CREATE DATABASE seagi;
+use seagi;
+show tables;
+select * from salary_survey_21;
+
+-- Milestone1 --
+
+--------------------------------------------------------------------------------------------------------
+-- 1. Average Salary by Industry and Gender
+--------------------------------------------------------------------------------------------------------
+SELECT Industry, Gender,AVG(`Annual Salary in USD`) AS average_annual_salary_usd
+FROM salary_survey_21
+GROUP BY Industry,Gender
+ORDER BY average_annual_salary_usd DESC;
+
+--------------------------------------------------------------------------------------------------------
+-- 2. Total Salary Compensation by Job Title
+--------------------------------------------------------------------------------------------------------
+SELECT `Job Title`,SUM(`Annual Salary in USD` + IFNULL(`Additional Monetary Compensation in USD`, 0)) AS total_compensation_usd
+FROM salary_survey_21
+GROUP BY `Job Title`
+ORDER BY total_compensation_usd DESC;
+
+--------------------------------------------------------------------------------------------------------
+-- 3. Salary Distribution by Education Level
+--------------------------------------------------------------------------------------------------------
+SELECT `Highest Level of Education Completed`, MIN(`Annual Salary in USD`) AS min_salary, MAX(`Annual Salary in USD`) AS max_salary, ROUND(AVG(`Annual Salary in USD`), 2) AS average_salary
+FROM salary_survey_21
+GROUP BY `Highest Level of Education Completed`
+ORDER BY average_salary DESC;
+
+--------------------------------------------------------------------------------------------------------
+-- 4. Number of Employees by Industry and Years of Experience
+--------------------------------------------------------------------------------------------------------
+SELECT Industry,`Years of Professional Experience in Field`,COUNT(*) AS employee_count
+FROM salary_survey_21
+GROUP BY Industry,`Years of Professional Experience in Field`
+ORDER BY employee_count DESC;
+
+--------------------------------------------------------------------------------------------------------
+-- 5. Median Salary by Age Range and Gender
+--------------------------------------------------------------------------------------------------------
+WITH RankedSalaries AS (
+    SELECT 
+        `Age Range`, 
+        `Gender`, 
+        `Annual Salary in USD`,
+        ROW_NUMBER() OVER (PARTITION BY `Age Range`, `Gender` ORDER BY `Annual Salary in USD`) as row_num,
+        COUNT(*) OVER (PARTITION BY `Age Range`, `Gender`) as total_count
+    FROM 
+        salary_survey_21
+    WHERE 
+        `Annual Salary in USD` IS NOT NULL
+        AND `Age Range` IS NOT NULL
+        AND `Gender` IS NOT NULL
+)
+SELECT 
+    `Age Range`, 
+    `Gender`, 
+    ROUND(AVG(`Annual Salary in USD`), 2) AS median_salary_usd
+FROM 
+    RankedSalaries
+WHERE 
+    row_num BETWEEN total_count / 2 AND total_count / 2 + 1
+GROUP BY 
+    `Age Range`, 
+    `Gender`
+ORDER BY 
+    `Age Range` ASC, 
+    median_salary_usd DESC;   
+--------------------------------------------------------------------------------------------------------
+-- 6. Job Title with Highest Salary in Each Country
+--------------------------------------------------------------------------------------------------------
+WITH CountrySalaries AS (
+    SELECT 
+        Country, 
+        `Job Title`, 
+        `Annual Salary in USD`,
+        -- Rank rows within each country by salary (highest first)
+        RANK() OVER (PARTITION BY Country ORDER BY `Annual Salary in USD` DESC) as salary_rank
+    FROM 
+        salary_survey_21
+    WHERE 
+        `Annual Salary in USD` IS NOT NULL
+)
+SELECT 
+    Country, 
+    `Job Title`, 
+    `Annual Salary in USD` AS max_salary_usd
+FROM 
+    CountrySalaries
+WHERE 
+    salary_rank = 1
+ORDER BY 
+    Country ASC;
+    
+--------------------------------------------------------------------------------------------------------
+-- 7. Average Salary by City and Industry
+--------------------------------------------------------------------------------------------------------
+SELECT City,Industry, AVG(`Annual Salary in USD`) AS average_annual_salary_usd
+FROM salary_survey_21
+GROUP BY City,Industry
+ORDER BY average_annual_salary_usd DESC;
+
+--------------------------------------------------------------------------------------------------------
+-- 8. Percentage of Employees with Additional Monetary Compensation by Gender
+--------------------------------------------------------------------------------------------------------
+SELECT 
+    Gender,
+    COUNT(CASE WHEN `Additional Monetary Compensation` > 0 THEN 1 END) AS count_with_bonus,
+    COUNT(*) AS total_respondents,
+    ROUND(
+        COUNT(CASE WHEN `Additional Monetary Compensation` > 0 THEN 1 END) * 100.0 / COUNT(*), 2) AS percentage_with_bonus
+FROM salary_survey_21
+WHERE Gender IS NOT NULL
+GROUP BY Gender
+ORDER BY percentage_with_bonus DESC;
+
+--------------------------------------------------------------------------------------------------------
+-- 9. Total Compensation by Job Title and Years of Experience
+--------------------------------------------------------------------------------------------------------
+SELECT 
+    `Job Title`, 
+    `Years of Professional Experience Overall` AS experience_range,
+    `Annual Salary in USD`,
+    `Additional Monetary Compensation in USD`, 
+    SUM(`Annual Salary in USD` + IFNULL(`Additional Monetary Compensation in USD`, 0)) AS total_compensation_usd
+FROM salary_survey_21
+WHERE `Job Title` IS NOT NULL 
+AND `Years of Professional Experience Overall` IS NOT NULL
+GROUP BY 
+    `Job Title`, 
+    `Years of Professional Experience Overall`,
+    `Annual Salary in USD`,
+    `Additional Monetary Compensation in USD`
+ORDER BY 
+    total_compensation_usd DESC;
+    
+--------------------------------------------------------------------------------------------------------
+-- 10. Average Salary by Industry, Gender and Educational Level
+--------------------------------------------------------------------------------------------------------
+SELECT Industry,Gender,`Highest Level of Education Completed`, AVG(`Annual Salary in USD`) AS average_annual_salary_usd
+FROM salary_survey_21
+GROUP BY Industry,Gender,`Highest Level of Education Completed`
+ORDER BY average_annual_salary_usd DESC;
